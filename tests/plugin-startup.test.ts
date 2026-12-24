@@ -28,11 +28,13 @@ const cleanup: (() => void | Promise<void>)[] = [];
 afterEach(async () => { for (const stop of cleanup.splice(0).reverse()) await stop(); launched.length = 0; launchState.fail = false; vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 type CommandDefinition = { name: string; description: string; handler: (invocation: unknown) => Promise<{ kind: string; text?: string }> };
 type CommandContext = { commands: { register(definition: CommandDefinition): () => void }; effect(cb: () => (() => void) | void): void };
-type Plugin = { apply: (ctx: { webServer: { getOrigin(): string }; connection: { authenticatedUrl(origin: string): string }; effect(cb: () => () => void): void; inject?(deps: string[], callback: (context: CommandContext) => void): void }, config: Record<string, unknown>) => void };
+type AuthEntry = { label: string; url: string; open: boolean };
+type Plugin = { apply: (ctx: { webServer: { getOrigin(): string }; connection: { authenticatedUrl(origin: string): string }; effect(cb: () => () => void): void; inject?(deps: string[], callback: (context: CommandContext) => void): void;
+  get?(name: string): unknown; emit?(target: unknown, event: string, base: string, entries: AuthEntry[]): void }, config: Record<string, unknown>) => void };
 type Progress = { phase?: string; received?: number; total?: number; message?: string };
 type Runtime = { runtimeUrl(config: object, root: string): string; ensureRuntime(config: object, root: string, options?: { signal?: AbortSignal; onProgress?: (state: Progress) => void }): Promise<{ appDir: string; electron: string }> };
 type Downloader = { downloadArchive(url: string, part: string, options?: { signal?: AbortSignal; onProgress?: (state: Progress) => void; backend?: string; attempts?: number; idleMs?: number; timeoutMs?: number }): Promise<void> };
-async function fixture(options: { version?: string; respond?: (req: IncomingMessage, res: ServerResponse, bytes: Buffer, requests: string[]) => void } = {}) {
+async function fixture(options: { version?: string; link?: 'legacy' | 'entry'; respond?: (req: IncomingMessage, res: ServerResponse, bytes: Buffer, requests: string[]) => void } = {}) {
   const directory = mkdtempSync(join(tmpdir(), 'glass-plugin-startup-'));
   cleanup.push(() => { if (!directory.startsWith(join(tmpdir(), 'glass-plugin-startup-'))) throw new Error('Unexpected test path'); rmSync(directory, { recursive: true, force: true }); });
   const plugin = join(directory, 'plugin'); mkdirSync(plugin);
@@ -64,8 +66,24 @@ async function fixture(options: { version?: string; respond?: (req: IncomingMess
     commands: { register: vi.fn((definition: CommandDefinition) => { const stop = vi.fn(); commands.push({ definition, dispose: stop }); return stop; }) },
     effect: (cb: () => (() => void) | void) => { const stop = cb(); cleanup.push(() => stop?.()); },
   };
-  const ctx = { webServer: { getOrigin: () => 'http://127.0.0.1:1' }, connection: { authenticatedUrl: vi.fn(() => 'http://127.0.0.1:1/?token=test-only') }, effect: (cb: () => () => void) => { dispose = cb(); },
-    inject: (deps: string[], callback: (context: CommandContext) => void) => { if (deps.includes('commands')) callback(commandCtx); } };
+  const origin = 'http://127.0.0.1:1';
+  const authenticatedUrl = vi.fn(() => `${origin}/?token=test-only`);
+  const emitted: string[] = [];
+  const ctx = { webServer: { getOrigin: () => origin },
+    connection: (options.link === 'entry' ? {} : { authenticatedUrl }) as { authenticatedUrl: typeof authenticatedUrl },
+    effect: (cb: () => () => void) => { dispose = cb(); },
+    inject: (deps: string[], callback: (context: CommandContext) => void) => { if (deps.includes('commands')) callback(commandCtx); },
+    ...(options.link === 'entry' ? {
+      get: (name: string) => name === 'webApp' ? { getAdvertisedUrl: () => origin } : undefined,
+      emit: (_target: unknown, event: string, _base: string, entries: AuthEntry[]) => {
+        emitted.push(event);
+        if (event === 'webserver/entry-url') entries.push(
+          { label: 'docs', url: `${origin}/docs`, open: false },
+          { label: 'dsh web', url: `${origin}/?token=test-only`, open: true },
+          { label: 'remote', url: 'https://example.invalid/?token=other', open: false },
+        );
+      },
+    } : {}) };
   cleanup.push(() => dispose());
   const runtimeDir = join(directory, 'cache');
   const status = () => {
@@ -73,7 +91,7 @@ async function fixture(options: { version?: string; respond?: (req: IncomingMess
     if (!name) return;
     try { return { path: join(runtimeDir, name), ...JSON.parse(readFileSync(join(runtimeDir, name), 'utf8')) } as Progress & { path: string }; } catch { return; }
   };
-  return { directory, plugin, loaded, ctx, commands, requests, bytes, payload, status, url: `http://127.0.0.1:${address.port}/runtime`, dispose: () => dispose(), runtimeDir,
+  return { directory, plugin, loaded, ctx, commands, requests, bytes, payload, status, emitted, url: `http://127.0.0.1:${address.port}/runtime`, dispose: () => dispose(), runtimeDir,
     runtime: () => import(pathToFileURL(join(plugin, 'lib', 'runtime.js')).href) as Promise<Runtime>,
     downloader: () => import(pathToFileURL(join(plugin, 'lib', 'download.js')).href) as Promise<Downloader> };
 }
@@ -188,6 +206,14 @@ it('wakes a running companion from /status-bar without exposing the authenticate
   await expect.poll(() => launched.length).toBe(2);
   expect(f.requests).toHaveLength(0);
   expect(JSON.stringify([log.mock.calls, warnings.mock.calls, result])).not.toContain('test-only');
+});
+it('reads the authenticated link from webserver entry URLs when connection.authenticatedUrl is absent (0.3.0-rc.5)', async () => {
+  const f = await fixture({ link: 'entry' });
+  mkdirSync(f.runtimeDir); cpSync(f.payload, join(f.runtimeDir, 'runtime-0.2.5'), { recursive: true });
+  f.loaded.apply(f.ctx, { runtimeDir: f.runtimeDir, showStartupUI: false, autoReload: false });
+  await expect.poll(() => launched.length).toBe(1);
+  expect(launched[0]?.args).toContain('--dsh-link=http://127.0.0.1:1/?token=test-only');
+  expect(f.emitted).toContain('webserver/entry-url');
 });
 it('pins the default/latest manifest URL to this plugin version and preserves explicit overrides', async () => {
   const f = await fixture(); const runtime = await f.runtime();

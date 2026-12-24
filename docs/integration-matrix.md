@@ -1,5 +1,17 @@
 # 本地接入支持矩阵
 
+## 2026-12-25 DSH 0.3.0-rc.5
+
+本机 DSH 已升级到 `0.3.0-rc.5`（内嵌 Electron 44.11.5）。以下验收均使用隔离的 `DSH_HOME` 与独立 Electron 用户目录，不读取或改动用户原 Profile。
+
+| 环境 | 操作与证据 |
+|---|---|
+| 官方 DSH Web + Glass Electron | `pnpm test:live` 通过：`/connect?interactions=answer` 302 → `/api/remote.mux`、`session/list`、`session/control` 基线、`$events` ready、`workspace` 基线、合成 Todo 同步、断开清空、错误 token 拒绝。夹具改用 rc.5 的 `sessionData.create` → `sessions.prepare`/`enter`/`announce` → `append`。 |
+| 官方 DSH Web + 真实 Agent 循环 + Glass Electron | `node scripts/pool-session-acceptance.mjs` 通过：跨会话提问与草稿保留、拒绝与允许一次的正式回执、任务完成姿态、断开实时连接后重连恢复原会话。 |
+| 插件取认证链接 | rc.5 不再提供 `connection.authenticatedUrl()`；插件改从 `webserver/entry-url` 事件收集入口 URL，旧 Host 保留回退路径。`tests/plugin-startup.test.ts` 新增 rc.5 用例。 |
+
+仍未验收：官方 Desktop 当前用户任务、真实云模型驱动的审批/问答、官方 Desktop 插件管理页的停用流程。
+
 ## 2026-11-18 小蓝鲸水池
 
 本机安装包的 `app.asar/package.json` 版本为 `0.2.2-rc.3`。验收使用其官方 Web 宿主、Agent 循环、提问工具和审批服务，另启独立 DSH 配置与 Glass 窗口。测试插件提供两个会话、本地固定模型回复和一项只返回审批结果的无副作用操作。已安装 Desktop 的日常用户配置、云模型和安装包升级路径仍待单独验收。

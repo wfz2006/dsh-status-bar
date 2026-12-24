@@ -50,7 +50,7 @@
 
 ## 安装与启动
 
-项目面向 **Windows 11 x64**。当前公开版本为 v0.4.2。v0.4.3 已撤回，默认安装会取得 v0.4.2。[查看 v0.4.2 更新说明](docs/release-notes-0.4.2.md)
+项目面向 **Windows 11 x64**。当前公开版本为 v0.4.4，支持 DSH 0.3.0-rc.5。[查看 v0.4.4 更新说明](docs/release-notes-0.4.4.md)
 
 在已安装 DSH CLI 的终端运行以下命令，安装 GitHub 上的自包含发行包。
 
@@ -64,7 +64,7 @@ dsh plugin --profile web add https://github.com/wfz2006/dsh-status-bar/releases/
 
 ## 从源码体验
 
-准备 Node.js 22.12 或更高版本和 pnpm 12.4.1。在仓库根目录执行。
+准备 Node.js 22.12 或更高版本和 pnpm 12.4.1。Windows 上请避开 Node.js 24.15.0（该版本在回环连接路径有原生内存缺陷，测试进程会偶发 0xC0000409/0xC0000374 崩溃；推荐 24.22.3，24.16.0 起已修复）。在仓库根目录执行。
 
 ```powershell
 pnpm install --frozen-lockfile

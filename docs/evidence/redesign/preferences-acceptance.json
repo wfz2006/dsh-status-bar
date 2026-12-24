@@ -1,0 +1,5 @@
+{
+  "result": "PASS",
+  "launches": 2,
+  "scope": "Isolated profile: theme, tint, optics preference and manual bounds survive restart and a pending approval preserves the custom geometry"
+}

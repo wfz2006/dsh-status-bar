@@ -150,7 +150,7 @@ function App() {
     approval={invoke('approval')} reconnect={invoke('reconnect')} openDSH={invoke('open-dsh')}
     loadHistory={direction => window.glass.loadHistory(direction).catch(() => setError('历史会话暂不可用'))} />
     : mode === 'approval' ? <RequestPanel key={JSON.stringify([projection.runtimeId,projection.epoch,selected,focused?.key])} task={task}
-      openDSH={invoke('open-dsh')} focused={focused} inspectApproval={inspectApproval} inspectQuestion={inspectQuestion} inPool={poolPanel}
+      openDSH={invoke('open-dsh')} focused={focused} inspectApproval={inspectApproval} inspectQuestion={inspectQuestion}
       returnControl={pool ? undefined : backToTask}
       submissions={submissions} dismiss={id => void window.glass.dismissSubmission(id).catch(() => setError('提交状态暂不可用'))} /> : null;
   const notices = !windowState.panel && !dockEdge && !edgeMotion && mode !== 'approval' &&

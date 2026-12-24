@@ -141,3 +141,35 @@ Windows 上使用 Node.js 24.15.0、pnpm 12.4.1 和 Electron 44.8.0。官方 DSH
 - `node scripts/code-ux-acceptance.mjs follow-up` 验证跨会话请求置顶、保留当前会话、进入请求后返回、按工作目录搜索和独立启动时的连接设置回退。
 - `node scripts/pool-session-acceptance.mjs` 让官方宿主加载插件并启动 Electron。提问和审批走完正式回执后，主动切断实时通道，点击“重新连接”并验证新的会话快照和原会话选择。
 - 用本机 0.4.1 Electron 缓存的副本模拟升级。0.4.2 源码构建的样包中，轻量入口约 0.39 MiB，应用包约 0.43 MiB，完整包约 155.0 MiB。升级只请求应用包，复用 73 个匹配的 Electron 文件，并成功启动新窗口。
+
+### 2026-12-25 DSH 0.3.0-rc.5 适配
+
+Windows x64，Node 24.15.0，pnpm 12.4.1，Electron 44.8.0。本机安装的 `D:/DSH/DeepSeek Harness.exe` 文件版本 `0.3.0-rc.5`（内嵌 Electron 44.11.5），`dsh-desktop-host/lib/cli.js --version` 输出 `0.3.0-rc.5`。
+
+- 隔离 Web Profile + 只读夹具：`pnpm test:live` 通过。`/connect?interactions=answer` 返回 302 指向 `/api/remote.mux`，`session/list` 读到夹具会话，`session/control` 基线、`$events` ready、`workspace/follow` 基线、合成 Todo（Probe A completed / Probe C in_progress）同步、断开清空、错误 token 拒绝均通过。夹具改用 rc.5 的 `ctx.sessionData.create` → `ctx.sessions.prepare`/`enter`/`announce` → `session.append`，并用 `ctx.effect` 清理。
+- 真实 Agent 循环：`node scripts/pool-session-acceptance.mjs` 通过。覆盖跨会话提问与草稿保留、拒绝与允许一次的正式回执、任务完成姿态，以及主动切断实时连接后重新同步原会话。
+- 插件取认证链接：rc.5 的 `connection` 服务不再提供 `authenticatedUrl`；`dsh-host-authentication-token` 改为在 `webserver/entry-url` 事件里追加带 token 的入口 URL。`packages/dsh-status-bar/lib/index.js` 新增 `authenticatedLink()`：存在 `connection.authenticatedUrl` 时沿用旧路径，否则在 `ctx.webServer` 上触发 `webserver/entry-url`，选取同源、同路径且仅含一个 `token` 参数的条目（base 取 `webApp.getAdvertisedUrl()`，缺省用 `webServer.getOrigin()`）。该逻辑已在隔离 rc.5 host 中实测拿到 token 入口。
+- 只读 asar 核对：`dsh-session-store`（`sessions` 服务）、`dsh-session-data`（`sessionData.create`）、`dsh-host-authentication-token`（`webserver/entry-url`）、`dsh-client-remote-connection`（`tokenLoginUrl` 同法取链接）。
+- `pnpm lint`、`pnpm typecheck`、`pnpm build`、`pnpm test`（28 个文件 278 项，含新增的插件 rc.5 取链接用例）通过。证据为本地 `reports/live-rc5/result.json` 与 `reports/live-rc5/steps.png`。
+- 仍未验收：官方 Desktop 当前用户配置下的真实模型审批/问答闭环；官方插件管理页的停用流程。
+
+### 2026-12-25 真实使用场景压力测试
+
+新增 `scripts/usage-stress.mjs`（`pnpm test:stress`）：FakeHost 走与 DSH 0.3.0-rc.5 相同的 `/connect`、RPC、`remote.mux` 合同，拉起真实 Electron 构建。默认参数为 90 个会话（8 个持续工作 + 2 个审批/提问 + 80 个空闲）、20 秒持续负载与三种视图循环切换、20 条审批队列峰值、4000 条事件突发、断线重连与冷却阶段。
+
+- 持续负载：20.98 秒内完成 146 次审批（73 次允许一次 / 73 次拒绝）与 51 次提问（25 次 waterfall、26 次 projection 续答），无跨会话混单，notes/activities 上限正常。
+- 突发：4000 条事件 720 毫秒内同步完成（约 5,556 条/秒）；渲染帧间隔 p50 3.8ms、p95 3.9ms、最大 19.2ms；同步后 `getState` 平均 6.1ms。
+- 峰值队列：20 条待确认同时存在时打开审批视图 21.7 毫秒。
+- 重连：断线清空 8 毫秒，重连 25 毫秒，90 个会话与基线 Todo 恢复。
+- 内存：基线 426.3MB → 稳定高水位 1235.5MB，冷却两次采样变化 -2.2MB，无持续增长。GPU 进程由 154MB 升到约 700MB 为主要部分：隔离实验里 solid 材质 15 次 morph 仅 +61MB，透明玻璃材质 15 次 +220MB，属玻璃窗口 morph 的一次性 GPU 水位，不是泄漏。另跑 60 秒浸泡 + 8000 条事件（380 次审批、121 次提问、约 5,957 条/秒）同样通过，冷却变化 +2.5MB。
+- 压力测试发现并修复：审批视图在「多条提交回执 + 多项待处理队列」时溢出 400×300 视口（回执区 `max-height:42%` 且 `flex:0 0 auto`，把 `.approval-body` 压到 0，决策按钮底部被裁 29px）。已将鲸鱼水池已有的「有待处理请求时把已确认回执折叠为 details」推广到全部形态，并让回执区可收缩；复测几何为 body 50px、footer 181–254 完整可见、`scrollHeight==clientHeight==300`。压力脚本同时增加「决策按钮不得溢出审批视口」的断言。
+
+证据为本地 `reports/usage-stress/result.json`、`result-soak-60s.json` 及截图 `peak-approval-queue.png`、`peak-burst-expanded.png`、`steady-expanded.png`、`final-peek.png`。
+
+### 2026-12-25 Node 24.15.0 Windows 原生崩溃与修复
+
+- 现象：`pnpm test` 偶发在 vitest 启动约 1 秒内直接退出（无 JS 异常），退出码 `0xC0000409`（栈保护快速失败）或 `0xC0000374`（堆损坏）；`pnpm exec vitest run` 亦可复现。`vitest.config.ts` 早有注释：forks pool 曾因 0xC0000409 改用 threads。
+- 根因：本机 PATH 的 Node 为 **24.15.0 (win-x64)**。上游 `nodejs/node#63620` 记录 24.15.0 Windows 在回环 TCP 连接路径（libuv `uv__tcp_connect`）存在越界栈写，24.16.0 起修复；另有 `nodejs/node#56645` 的 libuv `UV_HANDLE_CLOSING` 退出崩溃在 24.20.0 才修复。项目的多份测试（FakeHost、bridge、transport 等）会在测试进程内起本机 HTTP/WS 服务并连接，命中该缺陷。
+- 验证：Node 24.15.0 连跑 5 次 `pnpm test` 第 3 次崩溃（加上此前 2 次共 3 次）；换 DSH 自带 Node 24.22.3 后直接跑 vitest 4 次 + `pnpm test` 3 次全部通过（0 次崩溃）。
+- 修复：把 `D:\node\node.exe` 由 24.15.0 升级为官方 24.22.3（`node-v24.22.3-win-x64.zip` SHA-256 `e612af99f626ab415ea225af6bce5c971feb448cb5cae250bb1c3fa50c5f7d9f` 校验；旧文件保留为 `D:\node\node.exe-24.15.0.bak`）。升级后连跑 `pnpm test` 3 次，均为 278 项全部通过。
+- 预防：README 的 Node 前置说明已标注 Windows 上 24.15.0 的原生崩溃与推荐版本。

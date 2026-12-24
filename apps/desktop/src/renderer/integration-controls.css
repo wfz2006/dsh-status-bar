@@ -10,7 +10,7 @@
 .source-settings .muted { margin:7px 0; }
 .request-panel,.request-content { display:flex; flex-direction:column; flex:1; min-height:0; }
 .request-content[hidden] { display:none!important; }
-.submission-results { flex:0 0 auto; max-height:42%; overflow:auto; margin:4px 0 8px; }
+.submission-results { flex:0 1 auto; min-height:0; max-height:42%; overflow:auto; margin:4px 0 8px; }
 .submission-result { display:flex; align-items:center; gap:6px; padding:6px 8px; margin:0 0 4px; border:1px solid var(--line); border-radius:8px; background:var(--reading); }
 .submission-result > div { flex:1; min-width:0; }
 .submission-result strong { font-size:13px; }

@@ -57,10 +57,10 @@ function QuestionCard({task,initialKey,onInspect}:{task:Task;initialKey?:string;
     {request && <QuestionForm key={key} request={request} disconnected={task.status==='disconnected'} draft={draft} update={update=>updateDraft(key,update)}/>}
   </>;
 }
-export function RequestPanel({ task, openDSH, focused, submissions, dismiss, inspectApproval, inspectQuestion, returnControl, inPool = false }: {
+export function RequestPanel({ task, openDSH, focused, submissions, dismiss, inspectApproval, inspectQuestion, returnControl }: {
   task: Task; openDSH: () => void; focused?: { kind: RequestKind; key: string };
   submissions: SubmissionResult[]; dismiss: (id: string) => void;
-  inspectApproval?: (key: string) => void; inspectQuestion?: (key: string) => void; inPool?: boolean;
+  inspectApproval?: (key: string) => void; inspectQuestion?: (key: string) => void;
   returnControl?: ReactNode;
 }) {
   const [kind,setKind]=useState<RequestKind>(focused?.kind ?? 'approval');
@@ -70,7 +70,7 @@ export function RequestPanel({ task, openDSH, focused, submissions, dismiss, ins
   const displayed=hasApproval&&hasQuestion?kind:hasQuestion?'question':'approval';
   const approval=task.pending.length&&hasApproval?task.pending[0]:undefined;
   const question=task.questions[0];
-  const previousReceipts = inPool && (hasQuestion || hasApproval) && submissions.every(r => r.status === 'confirmed');
+  const previousReceipts = (hasQuestion || hasApproval) && submissions.every(r => r.status === 'confirmed');
   const receipts = submissions.map(result => <article className="submission-result" key={result.id} data-status={result.status}>
     <div><strong>{result.status === 'unconfirmed' ? 'DSH 未确认' : result.status === 'submitting' ? '正在等待 DSH 确认'
       : result.decision === 'rejected' ? 'DSH 已记录拒绝' : result.decision === 'allowed-once' ? 'DSH 已允许本次操作' : 'DSH 已确认'}</strong>

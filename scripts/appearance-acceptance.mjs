@@ -5,9 +5,9 @@ import {mkdir,writeFile} from 'node:fs/promises';
 const out='reports/glass-appearance';await mkdir(out,{recursive:true});
 const f=await fixture(),result={};
 try {
- await f.page.evaluate(()=>window.glass.setSettings({animation:'off',theme:'auto',pin:'always'}));await f.menu('settings');
+ await f.page.evaluate(()=>window.glass.setSettings({animation:'off',theme:'auto',pin:'always',material:'transparent'}));await f.menu('settings');
  const color=f.page.getByLabel('玻璃底色',{exact:true}),opacity=f.page.getByRole('slider',{name:'底色浓度'}),brightness=f.page.getByRole('slider',{name:'玻璃亮度'});
- await expect(color).toHaveValue('#000000');await expect(opacity).toHaveValue('10');await expect(brightness).toHaveValue('100');await expect(brightness).toBeDisabled();
+ await expect(color).toHaveValue('#000000');await expect(opacity).toHaveValue('12');await expect(brightness).toHaveValue('125');await expect(brightness).toBeDisabled();
  await f.app.evaluate(({BrowserWindow},id)=>BrowserWindow.fromId(id).setPosition(210,150),f.mainId);await f.backdrop('#aaaaaa');
  await f.page.evaluate(()=>{window.__appearanceFrames=0;window.__ownedAppearance=false;window.__expectedRGB=[170,170,170];window.glass.subscribeOpticsFrame(frame=>{window.__appearanceFrames++;let invalid=0;for(let i=0;i<frame.pixels.length;i+=4)if(window.__expectedRGB?.some((v,c)=>Math.abs(frame.pixels[i+c]-v)>3))invalid++;window.__appearanceDiagnostic={invalid,first:[...frame.pixels.slice(0,4)],physical:[frame.windowWidth,frame.windowHeight],viewport:[innerWidth*devicePixelRatio,innerHeight*devicePixelRatio]};window.__ownedAppearance=invalid===0 && Math.abs(frame.windowWidth-innerWidth*devicePixelRatio)<3 && Math.abs(frame.windowHeight-innerHeight*devicePixelRatio)<3;});});
  await f.page.getByRole('checkbox',{name:'真实折射与色散'}).check();await expect(brightness).toBeEnabled();
@@ -22,7 +22,7 @@ try {
  await expect.poll(async()=>(await f.page.evaluate(()=>window.glass.getWindowState())).settings.tintOpacity).toBe(Number(await opacity.inputValue()));
  result.ui={color:await color.inputValue(),opacity:await opacity.inputValue(),brightness:await brightness.inputValue(),stableWindow:true};
  await f.page.screenshot({path:out+'/settings-custom.png'});
- await f.page.getByRole('button',{name:'恢复默认',exact:true}).click();await expect(color).toHaveValue('#000000');await expect(opacity).toHaveValue('10');await expect(brightness).toHaveValue('100');
+ await f.page.getByRole('button',{name:'恢复默认',exact:true}).click();await expect(color).toHaveValue('#000000');await expect(opacity).toHaveValue('12');await expect(brightness).toHaveValue('125');
  await f.menu('view-peek');
  await f.page.evaluate(()=>window.glass.setSettings({tintOpacity:0,brightness:100}));
  await expect.poll(()=>f.page.evaluate(()=>window.__ownedAppearance)).toBe(true);
@@ -31,7 +31,7 @@ try {
   await f.page.evaluate(brightness=>window.glass.setSettings({brightness}),value);
   await expect(f.page.locator('.glass-body')).toHaveCSS('filter',value===100?'none':`brightness(${value/100})`);
   await expect(f.page.locator('main')).toHaveAttribute('data-backdrop-tone',value===50?'dark':'light');
-  await expect(f.page.locator('h1')).toHaveCSS('color',value===50?'rgb(244, 245, 247)':'rgb(0, 0, 0)');
+  await expect(f.page.locator('h1')).toHaveCSS('color',value===50?'rgb(244, 246, 250)':'rgb(18, 21, 27)');
   await expect.poll(()=>f.page.evaluate(()=>window.__ownedAppearance)).toBe(true);
   await f.page.screenshot({path:out+`/brightness-${value}.png`});
  }

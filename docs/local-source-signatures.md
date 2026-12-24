@@ -38,3 +38,10 @@
 4. 跨进程 Adapter 服务、只读权限鉴权及进程退出恢复。
 
 当前 `packages/adapters/dsh/src/index.ts` 仅提供明确的 BLOCKED 能力描述；`probe/` 是可复现诊断插件，不是生产 DSH Adapter。
+
+## 0.3.0-rc.5 变化（2026-12-25）
+
+- `ctx.sessions.create(id)` 已移除；`sessions` 服务只保留 `get`/`list`/`prepare`/`enter`/`announce`。创建合成会话需先 `ctx.sessionData.create(id, { cwd })`，再 `ctx.sessions.prepare(data, { mode: 'create' })` → `ctx.sessions.enter(session)` → `ctx.sessions.announce(session)`，之后才能 `session.append(type, data)`（顺序不对会报 `cannot append outside a SessionStore` 或 `cannot append before session/created completes`）。
+- `ctx.on('dispose', …)` 不再触发；清理改用 `ctx.effect(() => () => { … })`。
+- `connection.authenticatedUrl()` 已移除；`dsh-host-authentication-token` 在 `webserver/entry-url` 事件中追加 `{ label, url, open }` 条目，`dsh-client-remote-connection` 的 `tokenLoginUrl()` 也通过该事件取链接。
+- `session/list` 行只带 summary 投影键（不含 `todos`）；完整 `todos` 通过 `session/control` 的 baseline 投影到达适配层。

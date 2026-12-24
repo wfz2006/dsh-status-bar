@@ -3,7 +3,7 @@
 普通启动为 **DSH 数据源、尚未连接**；Mock 必须从调试菜单主动开启，隔离自动化使用 `GLASS_SMOKE=1`。插件启动器会交接官方认证链接，独立启动也可以在设置面板粘贴该链接。官方 Desktop 当前任务的真实审批闭环仍未验收；认证、会话/Todo 观察链已在隔离官方 Host 上实装联调，协议侧应答能力由 Fake Host 合同测试覆盖。
 
 ```powershell
-cd D:/codexwork/dsh/dsh-glass-spec
+cd D:/codexwork/dsh
 pnpm install --frozen-lockfile
 pnpm build
 pnpm start
@@ -47,6 +47,7 @@ pnpm test:approval-layout
 pnpm test:plugin-startup
 node scripts/layout-matrix.mjs
 pnpm test:native-redesign
+pnpm test:stress
 ```
 
 187 项测试覆盖协议、桥、投影、Host 合同、Mock、展示模型、同源透镜位移和区域帧边界，以及报告整改的审批混合队列、窗口策略、缓存清理、瞬时断连、心跳与增量缺帧恢复。Electron 回归实际操作四形态、缩放、设置、会话切换、并发队列、完成/断线、减少动画和隐藏/恢复；插件首次下载、续传、原生进度/失败重试及生命周期回归见 [首次启动恢复](first-run-recovery.md)。历史偏好验收使用两次实际启动，确认手动尺寸及设置跨重启保留且不被审批覆盖。

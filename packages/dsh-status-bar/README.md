@@ -6,8 +6,9 @@ The npm name and the bundle row id are `dsh-status-bar-plugin`. npm already host
 ## What it does
 
 The plugin mounts one host row in DSH. At boot it waits for the local web server,
-asks the `connection` service for the authenticated host URL
-(`connection.authenticatedUrl(origin)`), and starts the desktop app with that link:
+collects the authenticated host URL (DSH 0.3.0-rc.5+ contributes it through the
+`webserver/entry-url` event; older hosts expose `connection.authenticatedUrl(origin)`),
+and starts the desktop app with that link:
 
 ```text
 electron <app dir> --dsh-link=<authenticated url> --launcher-pid=<host pid>
@@ -96,7 +97,7 @@ The desktop profile can link the package instead of installing it:
 
 ```jsonc
 // <profile>/package.json
-"dependencies": { "dsh-status-bar-plugin": "link:D:/codexwork/dsh/dsh-glass-spec/packages/dsh-status-bar" },
+"dependencies": { "dsh-status-bar-plugin": "link:D:/codexwork/dsh/packages/dsh-status-bar" },
 "dsh": { "profile": { "bundles": [/* ... */ "dsh-status-bar-plugin"] } }
 ```
 

@@ -80,5 +80,14 @@ finally {
   await host.stop(); await new Promise(resolvePromise => { server.close(resolvePromise); server.closeAllConnections(); });
   writeFileSync(join(output, 'acceptance.json'), JSON.stringify(report, null, 2)); console.log(JSON.stringify(report));
   if (!directory.startsWith(join(tmpdir(), 'glass-first-run-e2e-'))) throw new Error('Unexpected fixture cleanup path');
-  rmSync(directory, { recursive: true, force: true, maxRetries: 15, retryDelay: 200 });
+  // dispose() asks taskkill to stop the companion asynchronously; wait for its
+  // file handles to drain (Node's rmSync maxRetries did not retry this EPERM).
+  const deadline = Date.now() + 15000;
+  for (;;) {
+    try { rmSync(directory, { recursive: true, force: true }); break; }
+    catch (error) {
+      if (!['EPERM', 'EBUSY', 'ENOTEMPTY'].includes(error?.code) || Date.now() > deadline) throw error;
+      await new Promise(resolvePromise => setTimeout(resolvePromise, 200));
+    }
+  }
 }

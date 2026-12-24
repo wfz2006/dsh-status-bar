@@ -20,6 +20,25 @@ function killChild(child) {
   } else { try { child.kill(); } catch { /* Already gone. */ } }
 }
 function launchEnv() { const env = { ...process.env }; delete env.ELECTRON_RUN_AS_NODE; return env; }
+// DSH 0.3.0-rc.5+ contributes tokenized entry URLs through this event instead
+// of exposing connection.authenticatedUrl(). Older Hosts keep working below.
+function authenticatedLink(ctx) {
+  if (typeof ctx.connection?.authenticatedUrl === 'function') return ctx.connection.authenticatedUrl(ctx.webServer.getOrigin());
+  const origin = ctx.webServer.getOrigin();
+  let base = origin;
+  try { base = ctx.get?.('webApp')?.getAdvertisedUrl?.() ?? origin; } catch { /* Use the listener origin. */ }
+  const entries = [];
+  ctx.emit(ctx.webServer, 'webserver/entry-url', base, entries);
+  const root = new URL(base);
+  const match = entries.find(candidate => {
+    try {
+      const url = new URL(candidate.url);
+      return url.origin === root.origin && url.pathname === root.pathname &&
+        url.searchParams.getAll('token').length === 1 && Boolean(url.searchParams.get('token'));
+    } catch { return false; }
+  });
+  return match?.url;
+}
 export function apply(ctx, config = {}) {
   const children = new Set();
   const hostInstance = randomUUID();
@@ -75,7 +94,7 @@ export function apply(ctx, config = {}) {
       if (disposed || paused || !child.connected || message?.type !== 'dsh-status-bar:refresh-link' ||
         typeof message.id !== 'string' || !/^[0-9a-f-]{36}$/.test(message.id)) return;
       let fresh;
-      try { fresh = ctx.connection.authenticatedUrl(ctx.webServer.getOrigin()); } catch { /* Host is shutting down or not ready. */ }
+      try { fresh = authenticatedLink(ctx); } catch { /* Host is shutting down or not ready. */ }
       child.send({ type: 'dsh-status-bar:link', id: message.id, link: fresh }, () => {});
     });
     child.once('spawn', () => { if (disposed || paused) killChild(child); });
@@ -112,7 +131,7 @@ export function apply(ctx, config = {}) {
     if (!target) { prepare(); return; }
     if (++attempts > 600) { fail('DSH 本地服务尚未就绪，悬浮窗未启动。待 DSH 加载完成后点击重试。'); return; }
     let link;
-    try { link = ctx.connection.authenticatedUrl(ctx.webServer.getOrigin()); } catch { return; }
+    try { link = authenticatedLink(ctx); } catch { return; }
     if (typeof link !== 'string' || !/^https?:\/\//.test(link)) return;
     spawnTracked(link);
   }
@@ -134,7 +153,7 @@ export function apply(ctx, config = {}) {
       return { kind: 'success', text: '正在准备桌面运行时，完成后会自动打开悬浮窗。' };
     }
     let link;
-    try { link = ctx.connection.authenticatedUrl(ctx.webServer.getOrigin()); } catch { link = undefined; }
+    try { link = authenticatedLink(ctx); } catch { link = undefined; }
     if (typeof link !== 'string' || !/^https?:\/\//.test(link)) return { kind: 'error', text: 'DSH 本地服务尚未就绪，请稍后再试。' };
     if (children.size) {
       try { await wake(link); return { kind: 'success', text: '已请求显示悬浮窗。' }; }

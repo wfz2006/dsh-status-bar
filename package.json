@@ -25,7 +25,8 @@
     "test:native-redesign": "node scripts/native-redesign.mjs",
     "test:liquid": "node scripts/liquid-acceptance.mjs",
     "card:release": "node scripts/release-card.mjs",
-    "test:live": "node scripts/live-dsh-integration.mjs"
+    "test:live": "node scripts/live-dsh-integration.mjs",
+    "test:stress": "node scripts/usage-stress.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.39.1", "eslint": "9.39.1", "typescript-eslint": "8.48.0",

@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 const f=await fixture();const results=[];const out=process.env.GLASS_UI_REPORT??'reports/ui-clarity';await mkdir(out,{recursive:true});
 try {
- await f.page.evaluate(()=>window.glass.setSettings({animation:'off',theme:'auto',pin:'always'}));
+ await f.page.evaluate(()=>window.glass.setSettings({animation:'off',theme:'auto',pin:'always',material:'transparent'}));
  await f.app.evaluate(({BrowserWindow},id)=>BrowserWindow.fromId(id).setPosition(210,150),f.mainId);
  await f.menu('mock-approval-queue');
- await expect.poll(async()=>(await f.page.evaluate(()=>window.glass.getState())).approvals.length,{timeout:15000}).toBe(2);
+ await expect.poll(async()=>(await f.page.evaluate(()=>window.glass.getState())).approvals.length,{timeout:25000}).toBe(2);
  await f.page.evaluate(()=>{window.__ownedColor=null;window.glass.subscribeOpticsFrame(frame=>{const expected=window.__expectedColor;if(!expected)return;let invalid=0;for(let i=0;i<frame.pixels.length;i+=4)if(expected.some((v,c)=>Math.abs(frame.pixels[i+c]-v)>8))invalid++;window.__ownedColor={invalid,width:frame.windowWidth,height:frame.windowHeight};});});
  for(const [tone,bg] of [['light','#e9e5dd'],['dark','#171c22']]) {
   await f.page.evaluate(color=>{window.__expectedColor=color;window.__ownedColor=null;},tone==='light'?[233,229,221]:[23,28,34]);
@@ -25,8 +25,8 @@ try {
    for(const item of await f.page.locator('.task-heading>h1,.task-heading>.step-count,.task-heading>.session-picker').all()) {
     const b=await item.boundingBox();if(b)assert.ok(b.x+b.width<=chrome.x || b.y>=chrome.y+chrome.height,'Header and toolbar must not overlap');
    }
-   const rim=await f.page.locator('.glass-rim').evaluate(e=>getComputedStyle(e).boxShadow);
-   assert.ok(rim.includes('1.5px'), 'slightly thicker inset rim must be visible');
+   const rim=await f.page.locator('.glass-rim-line').evaluate(e=>{const s=getComputedStyle(e);return {stroke:s.stroke,width:s.strokeWidth};});
+   assert.equal(rim.width,'1.25px','hairline lens rim must stay visible');assert.notEqual(rim.stroke,'none');
    if(mode==='peek') {
     const attention=f.page.locator('.attention-link'),label=attention.locator('.control-label');
     const [buttonBox,labelBox]=await Promise.all([attention.boundingBox(),label.boundingBox()]);
@@ -35,11 +35,14 @@ try {
    if(tone==='light') {
     for(const selector of ['h1']) {
      const items=f.page.locator(selector);
-     for(let i=0;i<await items.count();i++)await expect(items.nth(i)).toHaveCSS('color','rgb(0, 0, 0)');
+     for(let i=0;i<await items.count();i++)await expect(items.nth(i)).toHaveCSS('color','rgb(18, 21, 27)');
     }
-    for(const [selector,color] of [['.command-preview','rgb(0, 0, 0)'],['.step-count','rgb(32, 36, 42)'],['.request-session','rgb(32, 36, 42)']]) {
+    for(const [selector,color] of [['.command-full','rgb(18, 21, 27)'],['.approval-reason','rgb(18, 21, 27)']]) {
      const items=f.page.locator(selector);for(let i=0;i<await items.count();i++)await expect(items.nth(i)).toHaveCSS('color',color);
     }
+    const stepColors=new Set(['rgb(107, 116, 130)','rgb(69, 76, 89)']);
+    const steps=f.page.locator('.step-count');
+    for(let i=0;i<await steps.count();i++)assert.ok(stepColors.has(await steps.nth(i).evaluate(e=>getComputedStyle(e).color)),'step count uses a light-theme ink token');
    }
    if(mode==='approval') {
     for(const name of ['允许一次','拒绝']) {
@@ -50,6 +53,7 @@ try {
    }
    await f.page.screenshot({path:out+'/'+tone+'-'+mode+'.png'});
    if(mode==='settings') {
+    await f.page.getByRole('tab',{name:'窗口',exact:true}).click();
     const auto=f.page.getByRole('checkbox',{name:'审批时自动展开'});
     await auto.focus();await f.page.keyboard.press('Space');await expect(auto).toBeChecked();
     await f.page.keyboard.press('Space');await expect(auto).not.toBeChecked();

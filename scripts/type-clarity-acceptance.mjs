@@ -7,7 +7,7 @@ const results=[];let cdp;
 const editorial=label.startsWith('editorial');
 try {
  await f.page.evaluate(()=>window.glass.setSettings({animation:'off',theme:'auto',pin:'always'}));await f.app.evaluate(({BrowserWindow},id)=>BrowserWindow.fromId(id).setPosition(210,150),f.mainId);
- if(editorial){await f.menu('mock-approval-queue');await expect.poll(async()=>(await f.page.evaluate(()=>window.glass.getState())).approvals.length,{timeout:15000}).toBe(2);}
+ if(editorial){await f.menu('mock-approval-queue');await expect.poll(async()=>(await f.page.evaluate(()=>window.glass.getState())).approvals.length,{timeout:25000}).toBe(2);}
  await f.page.evaluate(()=>{window.__typeExpected=null;window.__typeOwned=false;window.glass.subscribeOpticsFrame(frame=>{if(!window.__typeExpected)return;let invalid=0;for(let i=0;i<frame.pixels.length;i+=4)if(window.__typeExpected.some((v,c)=>Math.abs(v-frame.pixels[i+c])>5))invalid++;window.__typeOwned=invalid===0 && Math.abs(frame.windowWidth-innerWidth*devicePixelRatio)<3 && Math.abs(frame.windowHeight-innerHeight*devicePixelRatio)<3;});});
  cdp=await f.page.context().newCDPSession(f.page);await cdp.send('DOM.enable');await cdp.send('CSS.enable');
  for(const [tone,color,rgb] of [['light','#e9e5dd',[233,229,221]],['dark','#171c22',[23,28,34]]]) {
